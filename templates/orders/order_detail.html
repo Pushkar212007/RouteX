@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} — RouteX{% endblock %}
+{% block content %}
+<h2>Order #{{ order.id }}</h2>
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex; gap:32px; flex-wrap:wrap;">
+    <div><label style="margin-top:0;">Status</label><span class="status {{ order.status }}">{{ order.get_status_display }}</span></div>
+    <div><label style="margin-top:0;">Pickup</label>{{ order.pickup_node }}</div>
+    <div><label style="margin-top:0;">Drop-off</label>{{ order.dropoff_node }}</div>
+    <div><label style="margin-top:0;">Partner</label>{% if order.assigned_partner %}{{ order.assigned_partner.user.username }}{% else %}Unassigned{% endif %}</div>
+    <div><label style="margin-top:0;">Route distance</label>{% if order.pickup_to_dropoff_km %}<span class="km">{{ order.pickup_to_dropoff_km|floatformat:2 }} km</span>{% else %}—{% endif %}</div>
+  </div>
+
+  {% if order.assigned_partner and user == order.assigned_partner.user %}
+  <div style="margin-top:18px; display:flex; gap:10px;">
+    {% if order.status == 'ASSIGNED' %}
+    <form method="post" action="{% url 'partners:update_order_status' order.id 'IN_TRANSIT' %}">{% csrf_token %}<button class="btn btn-amber" type="submit">Start delivery</button></form>
+    {% elif order.status == 'IN_TRANSIT' %}
+    <form method="post" action="{% url 'partners:update_order_status' order.id 'DELIVERED' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">Mark delivered</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if order.status == 'UNASSIGNABLE' %}
+  <p style="color:var(--danger); font-size:.85rem; margin-top:14px;">No delivery partner was reachable for this order. This means no partner was online with a location set and connected to the pickup point on the road graph. Have a partner go online with a location, then contact support to retry — or place a new order.</p>
+  {% endif %}
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+  <div id="map" style="height:420px;"></div>
+</div>
+<p style="color:var(--text-dim); font-size:.78rem; margin-top:10px;">
+  Route distance above is computed by our own Dijkstra engine over the RouteX road graph.
+  The line on the map is snapped to real roads via <a href="https://project-osrm.org/" style="color:var(--route);" target="_blank" rel="noopener">OSRM</a>'s public demo routing service purely for visualization — if that's ever unreachable, it falls back to a dashed straight-line path between the graph hops.
+</p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(async function () {
+  const routeCoords = {{ route_coords_json|safe }};       // [[lat,lng], ...] graph-hop path from Dijkstra
+  const partnerMarker = {{ partner_marker_json|safe }};
+  const pickup = {{ pickup_coords_json|safe }};
+  const dropoff = {{ dropoff_coords_json|safe }};
+
+  const map = L.map('map', { zoomControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const bounds = [];
+
+  L.marker(pickup).addTo(map).bindPopup("Pickup: {{ order.pickup_node }}");
+  bounds.push(pickup);
+  L.marker(dropoff).addTo(map).bindPopup("Drop-off: {{ order.dropoff_node }}");
+  bounds.push(dropoff);
+
+  if (partnerMarker) {
+    const partnerIcon = L.divIcon({className: '', html: '<div style="background:#FFB84D;width:14px;height:14px;border-radius:50%;border:2px solid #1a1200;"></div>'});
+    L.marker(partnerMarker, {icon: partnerIcon}).addTo(map).bindPopup("Partner location");
+    bounds.push(partnerMarker);
+  }
+
+  let roadRouteDrawn = false;
+
+  if (routeCoords && routeCoords.length > 1) {
+    // Ask OSRM to snap a real road route through the same sequence of graph
+    // hops our Dijkstra path passed through. This is display-only — the
+    // authoritative distance/assignment still comes from our own graph.
+    try {
+      const coordStr = routeCoords.map(c => `${c[1]},${c[0]}`).join(';'); // OSRM wants lng,lat
+      const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (data.code === 'Ok' && data.routes && data.routes[0]) {
+        const latlngs = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        L.polyline(latlngs, {color: '#6C8CFF', weight: 5, opacity: 0.9}).addTo(map);
+        latlngs.forEach(c => bounds.push(c));
+        roadRouteDrawn = true;
+      }
+    } catch (e) {
+      // OSRM demo server unreachable/rate-limited — fall back below.
+    }
+
+    if (!roadRouteDrawn) {
+      L.polyline(routeCoords, {color: '#6C8CFF', weight: 4, opacity: 0.8, dashArray: '8,8'}).addTo(map);
+      routeCoords.forEach(c => bounds.push(c));
+    }
+  }
+
+  if (bounds.length) {
+    map.fitBounds(bounds, {padding: [40, 40]});
+  } else {
+    map.setView([16.5062, 80.6480], 13);
+  }
+})();
+</script>
+{% endblock %}

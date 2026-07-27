@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Orders — RouteX{% endblock %}
+{% block content %}
+<h2>Orders</h2>
+<div class="card">
+  {% if orders %}
+  <table>
+    <tr><th>#</th><th>Pickup</th><th>Drop-off</th><th>Status</th><th>Distance</th><th></th></tr>
+    {% for order in orders %}
+    <tr>
+      <td>{{ order.id }}</td>
+      <td>{{ order.pickup_node }}</td>
+      <td>{{ order.dropoff_node }}</td>
+      <td><span class="status {{ order.status }}">{{ order.get_status_display }}</span></td>
+      <td>{% if order.pickup_to_dropoff_km %}<span class="km">{{ order.pickup_to_dropoff_km|floatformat:1 }} km</span>{% else %}—{% endif %}</td>
+      <td><a class="btn" href="{% url 'orders:detail' order.id %}">View</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No orders yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

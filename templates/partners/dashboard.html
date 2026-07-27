@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Partner dashboard — RouteX{% endblock %}
+{% block content %}
+<h2>Partner dashboard</h2>
+
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <div>
+      <label style="margin-top:0;">Availability</label>
+      <span class="status {% if profile.is_available %}ASSIGNED{% else %}UNASSIGNABLE{% endif %}">
+        {% if profile.is_available %}Online{% else %}Offline{% endif %}
+      </span>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn {% if not profile.is_available %}btn-primary{% endif %}" name="toggle_availability" type="submit">
+        {% if profile.is_available %}Go offline{% else %}Go online{% endif %}
+      </button>
+    </form>
+  </div>
+
+  {% if profile.is_available and not profile.current_node %}
+  <p style="color:var(--amber); font-size:.85rem; margin-top:14px;">⚠ You're online but haven't set a location yet — you won't receive any orders until you do.</p>
+  {% elif profile.is_available and profile.current_node %}
+  <p style="color:var(--ok); font-size:.85rem; margin-top:14px;">✓ Ready to receive orders at {{ profile.current_node }}.</p>
+  {% else %}
+  <p style="color:var(--text-dim); font-size:.85rem; margin-top:14px;">You're offline. Go online (and set a location below) to start receiving orders.</p>
+  {% endif %}
+
+  <form method="post" style="margin-top:18px; max-width:320px;">
+    {% csrf_token %}
+    <label>Current location</label>
+    <select name="current_node">
+      <option value="">— unset —</option>
+      {% for node in nodes %}
+      <option value="{{ node.id }}" {% if profile.current_node_id == node.id %}selected{% endif %}>{{ node.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" style="margin-top:12px;" type="submit">Update location</button>
+  </form>
+</div>
+
+<h3>Active orders</h3>
+<div class="card" style="margin-bottom:24px;">
+  {% if active_orders %}
+  <table>
+    <tr><th>#</th><th>Pickup</th><th>Drop-off</th><th>Status</th><th>Distance</th><th></th></tr>
+    {% for order in active_orders %}
+    <tr>
+      <td>{{ order.id }}</td>
+      <td>{{ order.pickup_node }}</td>
+      <td>{{ order.dropoff_node }}</td>
+      <td><span class="status {{ order.status }}">{{ order.get_status_display }}</span></td>
+      <td><span class="km">{{ order.pickup_to_dropoff_km|floatformat:1 }} km</span></td>
+      <td><a class="btn" href="{% url 'orders:detail' order.id %}">View</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No active orders assigned right now.</p>
+  {% endif %}
+</div>
+
+<h3>Delivery history</h3>
+<div class="card">
+  {% if past_orders %}
+  <table>
+    <tr><th>#</th><th>Pickup</th><th>Drop-off</th><th>Distance</th></tr>
+    {% for order in past_orders %}
+    <tr>
+      <td>{{ order.id }}</td>
+      <td>{{ order.pickup_node }}</td>
+      <td>{{ order.dropoff_node }}</td>
+      <td><span class="km">{{ order.pickup_to_dropoff_km|floatformat:1 }} km</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No deliveries completed yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}RouteX — Delivery Routing{% endblock %}
+{% block content %}
+<div style="max-width:640px; margin:60px auto; text-align:center;">
+  <h1 style="font-size:2.4rem;">Shortest path, every delivery.</h1>
+  <p style="color:var(--text-dim); font-size:1.05rem; line-height:1.6;">
+    RouteX assigns every order to its nearest available partner and plots the delivery route
+    with Dijkstra's algorithm over a live road graph — not straight-line guesses.
+  </p>
+  <div style="display:flex; gap:14px; justify-content:center; margin-top:28px;">
+    {% if user.is_authenticated %}
+      <span style="color:var(--text-dim); align-self:center;">You're logged in as <strong style="color:var(--text);">{{ user.username }}</strong></span>
+      {% if user.is_partner %}
+      <a class="btn btn-primary" href="{% url 'partners:dashboard' %}">Go to dashboard</a>
+      {% else %}
+      <a class="btn btn-primary" href="{% url 'orders:list' %}">View orders</a>
+      {% endif %}
+    {% else %}
+      <a class="btn btn-primary" href="{% url 'accounts:signup' %}">Get started</a>
+      <a class="btn" href="{% url 'accounts:login' %}">Log in</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

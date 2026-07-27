@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}New order — RouteX{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px; margin:20px auto;">
+  <h2>New delivery order</h2>
+  <p style="color:var(--text-dim); font-size:.88rem;">Pick a pickup and drop-off point. We'll find the nearest available partner and compute the shortest route.</p>
+  <form method="post">
+    {% csrf_token %}
+    <label>Pickup location</label>
+    <select name="pickup_node" required>
+      {% for node in nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}
+    </select>
+    <label>Drop-off location</label>
+    <select name="dropoff_node" required>
+      {% for node in nodes %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit" style="width:100%; margin-top:20px;">Place order &amp; assign partner</button>
+  </form>
+</div>
+{% endblock %}
